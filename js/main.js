@@ -1,146 +1,114 @@
-/* «Зерно» — лендинг кофейни (демо). Vanilla JS, без зависимостей. */
-(function () {
-  "use strict";
+// Меню: чтобы поменять цену или позицию, правьте только этот список
+const MENU = [
+  { title: "Кофе", items: [
+    { name: "Эспрессо", price: 700, photo: "espresso" },
+    { name: "Капучино", note: "250 мл", price: 1200, photo: "kapuchino" },
+    { name: "Флэт уайт", note: "двойной эспрессо, 180 мл", price: 1300, photo: "kapuchino" },
+    { name: "Латте", note: "300 мл", price: 1300, photo: "kapuchino" },
+    { name: "Фильтр", note: "зерно спросите у бариста", price: 1000, photo: "filtr" },
+  ] },
+  { title: "Со льдом", items: [
+    { name: "Айс латте", price: 1400, photo: "ice" },
+    { name: "Колд брю", note: "настаивается ночь", price: 1300, photo: "ice" },
+  ] },
+  { title: "К кофе", items: [
+    { name: "Круассан", price: 900, photo: "kruassan" },
+    { name: "Круассан с ветчиной и сыром", note: "греем", price: 1600, photo: "kruassan" },
+    { name: "Морковный торт", note: "с грецким орехом", price: 1700, photo: "morkov" },
+  ] },
+];
 
-  /* ---------- Меню (выдуманные позиции) ---------- */
-  const ICONS = {
-    cup: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 15h20v9a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8v-9Z"/><path d="M28 18h2a4 4 0 0 1 0 8h-2"/><path d="M14 6c0 2 2 2 2 4M20 6c0 2 2 2 2 4"/></svg>',
-    glass: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 8h18l-2 24H13L11 8Z"/><path d="M12 16h16"/><circle cx="17" cy="22" r="1.6"/><circle cx="23" cy="26" r="1.6"/></svg>',
-    croissant: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 26c4-10 24-10 28 0"/><path d="M12 22l3 6M20 20v8M28 22l-3 6"/><path d="M6 26c2 3 6 4 10 3M34 26c-2 3-6 4-10 3"/></svg>',
-    cake: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 32V20h24v12H8Z"/><path d="M8 25c3 2 5 2 8 0s5-2 8 0 5 2 8 0"/><path d="M20 20v-5M20 9v2"/></svg>',
+const DRINKS = [
+  { upTo: 15, name: "Эспрессо", text: "Молока нет. Маленький и крепкий." },
+  { upTo: 75, name: "Кортадо", text: "Кофе и молоко примерно поровну." },
+  { upTo: 145, name: "Флэт уайт", text: "Молоко мягкое, кофе хорошо слышно." },
+  { upTo: 200, name: "Капучино", text: "Молока больше, сверху плотная пенка." },
+  { upTo: Infinity, name: "Латте", text: "Самый молочный. Кофе еле-еле." },
+];
+
+const COFFEE_ML = 40;
+const GLASS_ML = 340;
+const COFFEE_RGB = [44, 25, 16];
+const MILK_RGB = [221, 178, 134];
+const GLASS_BOTTOM = 258;
+const GLASS_HEIGHT = 240;
+const CITY_TIMEZONE = "Asia/Almaty";
+const CLOSE_HOUR = 22;
+
+const byId = (id) => document.getElementById(id);
+const tenge = (n) => `${n.toLocaleString("ru-RU")} ₸`;
+
+function renderMenu() {
+  byId("menu-list").innerHTML = MENU.map((group) => `
+    <div class="menu-group"><h2>${group.title}</h2><ul>${group.items.map((item) => `
+      <li><button type="button" class="item" data-photo="${item.photo}" data-name="${item.name}">
+        <span>${item.name}${item.note ? `<small>${item.note}</small>` : ""}</span><b>${tenge(item.price)}</b>
+      </button></li>`).join("")}</ul></div>`).join("");
+
+  const buttons = [...document.querySelectorAll(".item")];
+  const show = (button) => {
+    buttons.forEach((b) => b.classList.toggle("on", b === button));
+    byId("menu-img").src = `img/${button.dataset.photo}.jpg`;
+    byId("menu-img").alt = button.dataset.name;
+    byId("menu-cap").textContent = button.dataset.name;
   };
-
-  const MENU = {
-    coffee: [
-      { name: "Эспрессо", desc: "Бразилия + Эфиопия, шоколад и ягоды", price: 140, icon: "cup", tint: "#c8743a" },
-      { name: "Капучино", desc: "Плотная пенка, 300 мл", price: 210, icon: "cup", tint: "#a0582b" },
-      { name: "Флэт уайт", desc: "Двойной эспрессо, бархатное молоко", price: 230, icon: "cup", tint: "#7a4a2a" },
-      { name: "Раф «Зерно»", desc: "Сливки, ваниль, щепотка соли", price: 260, icon: "cup", tint: "#c8743a", tag: "хит" },
-      { name: "Фильтр-кофе", desc: "Сезонное зерно, V60 или батч", price: 180, icon: "cup", tint: "#5d3a24" },
-      { name: "Какао на овсяном", desc: "Тёмный шоколад 70%", price: 220, icon: "cup", tint: "#7a8c5b" },
-    ],
-    cold: [
-      { name: "Айс латте", desc: "Эспрессо, молоко, лёд", price: 240, icon: "glass", tint: "#7a8c5b" },
-      { name: "Эспрессо-тоник", desc: "Тоник, апельсин, двойной шот", price: 260, icon: "glass", tint: "#c8743a", tag: "new" },
-      { name: "Колд брю", desc: "Холодная экстракция 18 часов", price: 230, icon: "glass", tint: "#5d3a24" },
-      { name: "Лимонад облепиха-розмарин", desc: "Домашний, 400 мл", price: 210, icon: "glass", tint: "#d79a3b" },
-    ],
-    food: [
-      { name: "Круассан классический", desc: "Сливочное масло 82%", price: 150, icon: "croissant", tint: "#d79a3b" },
-      { name: "Круассан с ветчиной и сыром", desc: "Тёплый, из печи", price: 260, icon: "croissant", tint: "#a0582b" },
-      { name: "Баскский чизкейк", desc: "Карамельная корочка", price: 290, icon: "cake", tint: "#c8743a", tag: "хит" },
-      { name: "Морковный торт", desc: "Грецкий орех, сливочный крем", price: 270, icon: "cake", tint: "#7a8c5b" },
-    ],
-  };
-
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-
-  function dishHTML(d) {
-    return `
-      <article class="dish">
-        <div class="dish-ico" style="background:${d.tint}1f;color:${d.tint}" aria-hidden="true">${ICONS[d.icon]}</div>
-        <div>
-          <h3>${d.name}${d.tag ? `<span class="tag">${d.tag}</span>` : ""}</h3>
-          <p>${d.desc}</p>
-        </div>
-        <span class="price">${d.price} ₽</span>
-      </article>`;
-  }
-
-  /* ---------- Вкладки меню ---------- */
-  function initTabs() {
-    const tabs = $$(".tab");
-    const panel = $("#menu-panel");
-    const show = (tab) => {
-      tabs.forEach((t) => {
-        const active = t === tab;
-        t.setAttribute("aria-selected", String(active));
-        t.tabIndex = active ? 0 : -1;
-      });
-      panel.setAttribute("aria-labelledby", tab.id);
-      panel.innerHTML = MENU[tab.dataset.cat].map(dishHTML).join("");
-    };
-    tabs.forEach((tab, i) => {
-      tab.addEventListener("click", () => show(tab));
-      tab.addEventListener("keydown", (e) => {
-        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-        const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-        next.focus();
-        show(next);
-      });
-    });
-    show(tabs[0]);
-  }
-
-  /* ---------- Шапка и мобильное меню ---------- */
-  function initHeader() {
-    const header = $(".header");
-    const onScroll = () => header.classList.toggle("scrolled", window.scrollY > 30);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    const burger = $(".burger");
-    const nav = $(".nav");
-    burger.addEventListener("click", () => {
-      const open = nav.classList.toggle("open");
-      burger.setAttribute("aria-expanded", String(open));
-      header.classList.add("scrolled");
-    });
-    $$("a", nav).forEach((a) => a.addEventListener("click", () => {
-      nav.classList.remove("open");
-      burger.setAttribute("aria-expanded", "false");
-    }));
-  }
-
-  /* ---------- Появление блоков при прокрутке ---------- */
-  function initReveal() {
-    const items = $$(".reveal");
-    if (!("IntersectionObserver" in window)) { items.forEach((el) => el.classList.add("in")); return; }
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.15 });
-    items.forEach((el) => io.observe(el));
-  }
-
-  /* ---------- Бронь (демо: ничего не отправляется) ---------- */
-  function initBooking() {
-    const form = $("#booking");
-    const msg = $(".form-msg", form);
-    const date = $("#b-date", form);
-    date.min = new Date().toISOString().slice(0, 10);
-
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const fields = $$("input[required], select[required]", form);
-      let firstBad = null;
-      fields.forEach((f) => {
-        const bad = !f.checkValidity() || f.value.trim() === "";
-        f.setAttribute("aria-invalid", String(bad));
-        if (bad && !firstBad) firstBad = f;
-      });
-      if (firstBad) {
-        msg.className = "form-msg err";
-        msg.textContent = "Проверьте выделенные поля.";
-        firstBad.focus();
-        return;
-      }
-      const name = $("#b-name", form).value.trim();
-      const when = new Date(date.value).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-      msg.className = "form-msg ok";
-      msg.textContent = `${name}, столик на ${when} в ${$("#b-time", form).value} забронирован. (Демо: заявка никуда не отправлена.)`;
-      form.reset();
-      fields.forEach((f) => f.removeAttribute("aria-invalid"));
-    });
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    initHeader();
-    initTabs();
-    initReveal();
-    initBooking();
-    $$(".year").forEach((el) => { el.textContent = String(new Date().getFullYear()); });
+  buttons.forEach((button) => {
+    ["mouseenter", "focus", "click"].forEach((type) => button.addEventListener(type, () => show(button)));
   });
-})();
+  show(buttons[1]);
+}
+
+function renderMilk() {
+  const milk = Number(byId("milk").value);
+  const drink = DRINKS.find((d) => milk <= d.upTo);
+  const share = Math.min(1, (milk / (milk + COFFEE_ML)) * 1.08);
+  const color = COFFEE_RGB.map((c, i) => Math.round(c + (MILK_RGB[i] - c) * share ** 1.4));
+  const liquid = ((milk + COFFEE_ML) / GLASS_ML) * GLASS_HEIGHT;
+  const foam = milk < 20 ? 3 : 6 + milk / 16;
+  byId("liquid").setAttribute("y", GLASS_BOTTOM - liquid);
+  byId("liquid").setAttribute("height", liquid);
+  byId("liquid").setAttribute("fill", `rgb(${color})`);
+  byId("foam").setAttribute("y", GLASS_BOTTOM - liquid - foam);
+  byId("foam").setAttribute("height", foam);
+  byId("milk-out").innerHTML = `<strong>${drink.name}</strong>${drink.text}`;
+}
+
+function renderStatus() {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: CITY_TIMEZONE, weekday: "short", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+  const get = (type) => parts.find((p) => p.type === type).value;
+  const opensAt = ["Sat", "Sun"].includes(get("weekday")) ? 9 : 8;
+  const hour = Number(get("hour"));
+  const isOpen = hour >= opensAt && hour < CLOSE_HOUR;
+  byId("status").textContent = isOpen ? `Сейчас открыто, до ${CLOSE_HOUR}:00` : "Сейчас закрыто";
+}
+
+function initForm() {
+  const form = byId("form");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: CITY_TIMEZONE }).format(new Date());
+  form.date.min = today;
+  form.date.value = today;
+  const isWeekend = () => [0, 6].includes(new Date(`${form.date.value}T12:00`).getDay());
+  const syncOpening = () => { form.time.min = isWeekend() ? "09:00" : "08:00"; };
+  form.date.addEventListener("change", syncOpening);
+  syncOpening();
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const fields = [...form.querySelectorAll("input")];
+    const isBad = (field) => !field.checkValidity() || !field.value.trim();
+    fields.forEach((field) => field.setAttribute("aria-invalid", String(isBad(field))));
+    const firstBad = fields.find(isBad);
+    if (firstBad) {
+      byId("msg").textContent = firstBad.name === "time" && firstBad.value ? `Столик можно взять с ${form.time.min} до 21:00, время с шагом 15 минут.` : "Проверьте поле с красной рамкой.";
+      firstBad.focus();
+      return;
+    }
+    const day = form.date.value.split("-").reverse().slice(0, 2).join(".");
+    byId("msg").textContent = `${form.name.value.trim()}, стол на ${form.guests.value}, ${day} в ${form.time.value}. Это демо, заявка не отправлена.`;
+  });
+}
+
+renderMenu();
+renderMilk();
+renderStatus();
+initForm();
+byId("milk").addEventListener("input", renderMilk);
